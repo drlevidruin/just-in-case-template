@@ -106,7 +106,13 @@ async function element(selector) {
   const found = await until(selector, async () => (await wd('POST', '/elements', { using, value: selector }))[0]);
   return Object.values(found)[0];
 }
-const click = async (selector) => wd('POST', `/element/${await element(selector)}/click`, {});
+/* The driver scrolls only when a button is outside the window, and the form keeps a bar along the bottom
+   that may lie over one. So it is brought to the middle first, as a person scrolling would. */
+async function click(selector) {
+  const id = await element(selector);
+  await run('arguments[0].scrollIntoView({ block: "center" }); return true;', { 'element-6066-11e4-a52e-4f735466cecf': id });
+  await wd('POST', `/element/${id}/click`, {});
+}
 const type = async (selector, words) => wd('POST', `/element/${await element(selector)}/value`, { text: words });
 const button = (words) => `//button[normalize-space()='${words}']`;
 
@@ -500,7 +506,8 @@ async function traffic() {
     expect(!probes.length, 'a request left the page: ' + probes.join(', '));
   }, false);
   await step('No request listed by the page', async () => {
-    const out = asked.filter((a) => !/^(data|blob|file):/.test(a.name) && !(overHttp && a.name.startsWith(site)));
+    // Chrome and Edge list the pictures put in above even though they were refused. The step before proves that.
+    const out = asked.filter((a) => !/^(data|blob|file):/.test(a.name) && !a.name.startsWith(site + '/probe') && !(overHttp && a.name.startsWith(site)));
     expect(!out.length, out.map((a) => a.what + ': ' + a.name).join(', '));
   }, false);
   await step('No request in the browser\'s network record', async () => {
