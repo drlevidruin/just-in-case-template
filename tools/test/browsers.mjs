@@ -219,11 +219,13 @@ async function reader(file) {
       await open(file, '#words');
     } catch (e) {
       if (WHICH !== 'safari') throw e;
+      console.log('  from disk: ' + one(e.message));
       // Safari's driver may refuse files. The rest is then tried from this machine's own web server, and marked.
       overHttp = true;
       await open(file, '#words');
+      const stayed = await run('return location.href;');
       overHttp = false;
-      throw new NotTried('the driver would not open a file from the disk: ' + e.message);
+      throw new NotTried(`the driver would not open a file from the disk, the window stayed at ${stayed.split('/').pop() || stayed}`);
     }
   }, false);
   if (rows.at(-1).result === 'not tried') { overHttp = true; note = ' (served by 127.0.0.1, not from disk)'; }
@@ -381,8 +383,29 @@ async function maker(file) {
   await step('Saved answers: Open saved answers brings them back', async () => {
     if (!answers) throw new NotTried('there is no saved file');
     await open(file, '#to-fill');
-    await upload('#saved-picker', answers);
-    await seen('the answers', 'return /answers came in/.test(document.getElementById("came-title").textContent);');
+    const copy = path.join(scratch, 'open', path.basename(answers));
+    fs.copyFileSync(answers, copy);
+    // What the driver handed to the page is noted, so a driver's fault is told from the kit's.
+    await run(`window.__got = 'nothing was chosen';
+      document.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        window.__got = f.size + ' bytes';
+        f.text().then(function (t) { window.__got = f.size + ' bytes, read ' + t.length + ' letters'; },
+          function (x) { window.__got = f.size + ' bytes, unreadable: ' + x.name; });
+      }, true);
+      return true;`);
+    await upload('#saved-picker', copy);
+    try {
+      await seen('the answers', 'return /answers came in/.test(document.getElementById("came-title").textContent);');
+    } catch (e) {
+      const got = await run('return window.__got;');
+      const real = fs.statSync(copy).size;
+      const handed = got.startsWith(real + ' bytes, read ') && !got.endsWith(' read 0 letters');
+      const why = `the file has ${real} bytes, the page was handed: ${got}`;
+      if (WHICH === 'safari' && !handed) throw new NotTried('the driver could not hand over a file. ' + why);
+      throw new Error(`${e.message}. ${why}`);
+    }
     await click('#next');
     await seen('the form', 'return /^#\\/fill\\/life\\//.test(location.hash);');
     await run('location.hash = "#/fill/life/start-here"; return true;');
