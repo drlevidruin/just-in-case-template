@@ -24,7 +24,7 @@ For a Work binder, ask your workplace first, unless it is yours. Use only the AI
 
 An AI helper is a program you type to in plain English, such as Claude, ChatGPT, Gemini or Grok. What you type to it goes to the company that runs it. [Turn off training first](steps/0-pick-your-ai-helper.md): [Claude](https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings), [ChatGPT](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt), [Gemini](https://support.google.com/gemini/answer/13278892), [Grok](https://grok.com/safety).
 
-On a computer, for every way but the pen, click **Code** at the top of this page, then **Download ZIP**. On a Mac, double-click the file. On Windows, right-click it and choose **Extract All**.
+On a computer, for every way but the pen, [download the kit](https://github.com/drlevidruin/just-in-case-template/archive/refs/heads/main.zip). On a Mac, double-click the file it saves. On Windows, right-click it and choose **Extract All**.
 
 ### With a pen
 1. Print the [Life binder](print/life-blank.pdf), <!-- sheets life-blank -->18 sheets<!-- /sheets -->, or the [Work binder](print/work-blank.pdf), <!-- sheets work-blank -->28 sheets<!-- /sheets -->. Print on one side.
