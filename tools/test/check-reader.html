@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Locked file checks</title>
+<style>body { margin: 0; font: 14px/1.5 monospace; } pre { white-space: pre-wrap; padding: 20px; } iframe { position: absolute; left: -3000px; top: 0; border: 0; }</style>
+<pre id="out">Running</pre>
+<script src="check-common.js"></script>
+<!-- Holds the page's load event, and so Chrome, until the checks report. -->
+<script>document.write('<img src="' + back + '/hold" alt="">');</script>
+<script>
+(async function () {
+  'use strict';
+  var params = new URLSearchParams(location.search), file = params.get('file'), words = params.get('words');
+  for (var size of [[390, 844], [1440, 900]]) {
+    var at = size[0] + ' wide', win = await open(file, size[0], size[1]), doc = win.document;
+    var $ = function (id) { return doc.getElementById(id); };
+    var go = async function (hash) { win.location.hash = hash; await wait(80); };
+    var gate = size[0] < 600 ? 'For Robin Open this on a computer. Six words Open' : 'For Robin Six words Open';
+    result(at + ': the gate shows the name and six words', doc.body.innerText.replace(/\s+/g, ' ').trim() === gate, doc.body.innerText);
+    looks(win, at + ', gate');
+    $('words').value = 'abacus abdomen abdominal abide abiding ability';
+    $('go').click();
+    await until(function () { return $('gate-error').textContent; }, 'the refusal');
+    result(at + ': wrong words', $('gate-error').textContent === 'These words don\u2019t open this file. Check each word against the paper, then try another copy of the file.', $('gate-error').textContent);
+    $('words').value = 'abacus abdomen zzz abide abiding ability';
+    $('go').click();
+    result(at + ': a word not in the list is named', $('gate-error').textContent === 'Check word 3.');
+    $('words').value = 'abacus';
+    $('go').click();
+    result(at + ': one word is counted', $('gate-error').textContent === 'Type six words with spaces between them.');
+    $('words').value = words.toUpperCase();
+    $('go').click();
+    await until(function () { return $('gate').hidden; }, 'opening');
+    looks(win, at + ', opened');
+    result(at + ': the date it was made', /^Made [A-Z][a-z]+ \d\d?, 20\d\d$/.test((doc.querySelector('.made') || {}).textContent));
+    result(at + ': the list shows', doc.querySelectorAll('#browse .item').length >= 4);
+    result(at + ': the page beside the list on a wide screen only', !!doc.querySelector('#main h1') === size[0] >= 960);
+
+    await go('#/life/first-hour');
+    result(at + ': a page has its own address', doc.querySelector('#main h1').textContent === 'The first hour');
+    result(at + ': phone numbers can be tapped', !!doc.querySelector('#main a[href="tel:2125550151"]'));
+    result(at + ': a link between pages', !!doc.querySelector('#main a[href="#/life/who-to-call"]'));
+    var copied = null;
+    Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: function (t) { copied = t; return Promise.resolve(); } } });
+    doc.querySelector('.msg .btn').click();
+    await wait(50);
+    result(at + ': Copy takes the whole message, unwrapped', copied === 'I am helping [your name] while they are away. Read the pages in this folder before you answer me.\n\nThen ask me one question at a time.', copied);
+    looks(win, at + ', a page');
+    await go('#/life/who-to-call');
+    looks(win, at + ', a page with tables');
+    win.history.back();
+    await wait(150);
+    result(at + ': Back', win.location.hash === '#/life/first-hour', win.location.hash);
+    await go('#/work');
+    result(at + ': the Work list', /shop computer/i.test($('browse').textContent));
+
+    var search = $('search');
+    search.value = 'shop computer back office';
+    search.dispatchEvent(new win.Event('input'));
+    result(at + ': search finds a page by its words', /The shop computer/.test($('results').textContent) && $('results').querySelectorAll('.item').length === 1, $('results').textContent);
+    search.value = 'children';
+    search.dispatchEvent(new win.Event('input'));
+    result(at + ': search goes across both binders', /Who to call/.test($('results').textContent));
+    search.value = '';
+    search.dispatchEvent(new win.Event('input'));
+
+    await go('#/files');
+    var saved = null;
+    win.JIC.save = function (blob, name) { saved = { blob: blob, name: name }; };
+    doc.querySelector('[data-save="0"]').click();
+    result(at + ': a file saves as it was', saved && saved.name === 'letter.txt' && await saved.blob.text() === 'A made-up letter.\nSecond line.\n');
+    looks(win, at + ', files');
+
+    var printed = 0;
+    win.print = function () { printed++; };
+    doc.querySelector('[data-print=work]').click();
+    result(at + ': Print builds the binder', printed === 1 && doc.querySelectorAll('#print .sheet').length === 3);
+    result(at + ': nothing is kept on the device', !doc.cookie && (function () { try { return !win.localStorage.length && !win.sessionStorage.length; } catch (e) { return true; } })());
+    result(at + ': no errors, nothing blocked', !win.errors.length, win.errors.join('; '));
+
+    // A reload asks again, then returns to the same page.
+    await go('#/work/shop-computer');
+    var frame = win.frameElement;
+    await new Promise(function (done) { frame.onload = done; win.location.reload(); });
+    await wait(200);
+    win = frame.contentWindow; doc = win.document;
+    result(at + ': a reload asks for the words', !$('gate').hidden && !doc.querySelector('#side'));
+    $('words').value = words;
+    $('go').click();
+    await until(function () { return $('gate').hidden; }, 'opening again');
+    result(at + ': and returns to the page', doc.querySelector('#main h1').textContent === 'The shop computer');
+    var again = new Promise(function (done) { frame.onload = done; });
+    doc.querySelector('[data-lock]').click();
+    await again;
+    await wait(200);
+    win = frame.contentWindow; doc = win.document;
+    result(at + ': Lock goes back to the words', !$('gate').hidden && !doc.querySelector('#side') && !win.location.hash.replace('#', ''));
+    frame.remove();
+  }
+  report(lines.join('\n'));
+})().catch(function (e) { report(lines.join('\n') + '\nCHECK CRASHED ' + e.stack); });
+</script>

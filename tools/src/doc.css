@@ -1,0 +1,117 @@
+/* A page of the binder: on paper, in the print view and in the locked file. */
+:root { --navy: #2b3a7a; --green: #10653c; --brown: #603612; --ink: #1f2238; --grey: #474c63; --rule: #aab0c4; }
+.c0 { --t: var(--navy); } .c1 { --t: var(--green); } .c2 { --t: var(--brown); }
+.doc { font-family: Lora, Georgia, serif; line-height: 1.55; color: var(--ink); overflow-wrap: break-word; font-variant-numeric: lining-nums; }
+.doc h1, .doc h2, .doc h3, .doc th { font-family: Montserrat, system-ui, sans-serif; text-wrap: balance; }
+.doc h1 { font-size: 2.3em; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; color: var(--navy); margin: 0 0 .25em; }
+.doc h2 { font-size: 1.4em; font-weight: 700; line-height: 1.25; color: var(--t, var(--navy)); margin: 0 0 .45em; }
+.doc h3 { font-size: 1.04em; font-weight: 700; line-height: 1.4; color: var(--t, var(--navy)); margin: 0 0 .15em; }
+.doc p { margin: 0 0 .6em; }
+.doc .meta { font: 500 .9em/1.6 Montserrat, system-ui, sans-serif; color: var(--grey); }
+.doc .intro { margin-top: .9em; }
+.doc section { border-top: .22em solid var(--t); padding-top: .65em; margin-top: 1.25em; }
+.doc ul, .doc ol { list-style: none; margin: 0 0 .7em; padding: 0; }
+.doc li { position: relative; padding-left: 1.75em; margin: 0 0 .35em; }
+.doc li.sub { margin-left: 1.75em; }
+.doc ul > li::before { content: ''; position: absolute; left: .35em; top: .62em; width: .36em; height: .36em; border-radius: 50%; background: var(--t, var(--navy)); }
+.doc ol > li { counter-increment: step; }
+.doc ol > li::before { content: counter(step) '.'; position: absolute; left: 0; top: 0; font-family: Montserrat, system-ui, sans-serif; font-weight: 700; color: var(--t, var(--navy)); }
+.doc ul.check > li::before { content: none; }
+.doc .box { position: absolute; left: .1em; top: .3em; width: .9em; height: .9em; border: .09em solid var(--ink); border-radius: .14em; }
+.doc .box.done::after { content: ''; position: absolute; left: .27em; top: .05em; width: .2em; height: .48em; border: solid var(--ink); border-width: 0 .13em .13em 0; transform: rotate(45deg); }
+.doc .ask { margin: 0 0 .9em; }
+.doc .ask > :last-child { margin-bottom: 0; }
+.doc table { width: 100%; border-collapse: collapse; margin: 0 0 .8em; table-layout: auto; }
+.doc th { font-size: .8em; font-weight: 700; text-align: left; color: var(--t, var(--navy)); padding: 0 .9em .35em 0; border-bottom: .12em solid var(--t, var(--navy)); vertical-align: bottom; }
+.doc td { padding: .45em .9em .45em 0; border-bottom: 1px solid var(--rule); vertical-align: top; overflow-wrap: anywhere; }
+.doc td:last-child, .doc th:last-child { padding-right: 0; }
+.doc table.data { table-layout: fixed; }
+.doc table.lines th:first-child { width: 36%; }
+.doc table.pairs th:nth-child(odd) { width: 19%; }
+.doc table.pairs th:nth-child(even) { width: 31%; }
+.doc .nw, .doc a[href^="tel:"] { white-space: nowrap; overflow-wrap: normal; }
+.doc table.facts td:first-child { width: 36%; font: 600 .93em/1.65 Montserrat, system-ui, sans-serif; }
+/* Each dashed or numbered line of a message keeps its own line. */
+.doc .msg p { white-space: pre-line; }
+.doc .msg { border: 1px solid var(--rule); border-radius: .6em; background: #f7f8fb; padding: .85em 1.1em .3em; margin: 0 0 .8em; }
+.doc code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; overflow-wrap: anywhere; }
+.doc a { color: var(--navy); text-underline-offset: .18em; overflow-wrap: anywhere; }
+
+/* A blank: a line to write on, with what goes there small beneath it. */
+.blank { display: inline-block; vertical-align: top; max-width: 100%; margin: 0 .1em; }
+.blank::before { content: ''; display: block; height: 1.15em; border-bottom: 1px solid var(--ink); }
+.blank small { display: block; font: 500 .62em/1.2 Montserrat, system-ui, sans-serif; letter-spacing: 0; color: var(--grey); }
+.doc h1 .blank small, .doc h2 .blank small { font-size: .4em; }
+/* On paper a blank that is all there is in its place runs the full width, and the words under it are bigger. */
+.sheet .whole > .blank { display: block; width: 100%; margin: 0; }
+.sheet.doc .blank small { font-size: 8.5pt; }
+/* Lines long enough to write on: a name, then a phone number, an address or a place. */
+.sheet .blank.mid { min-width: min(1.6in, 100%) !important; }
+.sheet .blank.long { min-width: min(2in, 100%) !important; }
+/* A blank alone in its cell is written on the row's own line, with its words above the space. */
+@media print, screen and (min-width: 600px) {
+  .sheet.doc td.whole > .blank { display: flex; flex-direction: column-reverse; }
+  .sheet.doc td.whole > .blank::before { border-bottom: 0; height: .9em; }
+}
+/* The print view on a phone stacks its tables, as the locked file does. */
+@media screen and (max-width: 599px) {
+  .sheet.doc table, .sheet.doc tbody, .sheet.doc tr, .sheet.doc td { display: block; width: 100% !important; }
+  .sheet.doc thead { display: none; }
+  .sheet.doc table { border-top: 1px solid var(--rule); }
+  .sheet.doc tr { padding: .6em 0; border-bottom: 1px solid var(--rule); }
+  .sheet.doc td { border: 0; padding: .1em 0; }
+  .sheet.doc td:first-child { font: 700 1em/1.5 Montserrat, system-ui, sans-serif; }
+  .sheet.doc td[data-label]::before { content: attr(data-label) ': '; font: 600 1em Montserrat, system-ui, sans-serif; color: var(--grey); }
+  .sheet.doc td.empty { min-height: 2.2em; }
+  .sheet.doc table.pairs td:nth-child(3) { font: 700 1em/1.5 Montserrat, system-ui, sans-serif; margin-top: .5em; }
+  .sheet.doc td.empty:not(:first-child) { border-bottom: 1px dotted var(--ink); }
+}
+
+#print { display: none; }
+.sheet { font-size: 10.5pt; }
+.sheet.doc { line-height: 1.38; }
+.sheet.doc section { margin-top: .55em; padding-top: .35em; }
+.sheet.doc h2 { margin-bottom: .3em; }
+.sheet.doc p, .sheet.doc ul, .sheet.doc ol { margin-bottom: .4em; }
+.sheet.doc li { margin-bottom: .12em; }
+.sheet.doc td { padding-top: .24em; padding-bottom: .24em; }
+.sheet.doc h1 { font-size: 2.1em; }
+.sheet::before { content: ''; display: block; height: 4pt; margin-bottom: 12pt; background: linear-gradient(90deg, var(--navy) 33.333%, var(--green) 33.333% 66.666%, var(--brown) 66.666%); }
+.cover h1 { font-size: 30pt; margin-bottom: 0; }
+.cover .owner { font-size: 15pt; margin: 6pt 0 0; }
+.cover section { margin-top: 14pt; }
+.cover h2 { font-size: 13pt; margin-bottom: 5pt; }
+.cover ol { columns: 2; column-gap: 24pt; margin-bottom: 0; }
+.cover li { break-inside: avoid; margin-bottom: 2pt; padding-left: 2em; }
+
+.words-sheet { padding: 1in; font-family: Montserrat, system-ui, sans-serif; color: #000; }
+.words-sheet h1 { font-size: 22pt; font-weight: 700; margin: 0 0 30pt; padding-bottom: 14pt; border-bottom: 3pt solid var(--navy); overflow-wrap: anywhere; }
+.words-sheet p { margin: -16pt 0 14pt; font-size: 14pt; font-weight: 700; }
+.words-sheet ol { list-style: none; margin: 0; padding: 0; counter-reset: word; }
+.words-sheet li { counter-increment: word; font-size: 40pt; font-weight: 700; line-height: 1; padding: 22pt 0; border-bottom: 1px solid var(--rule); break-inside: avoid; }
+.words-sheet li::before { content: counter(word); display: inline-block; width: 1.6em; font-weight: 500; font-size: 20pt; color: var(--grey); }
+
+@page { margin: .6in .65in .5in;
+  @top-left { font: 700 8.5pt Montserrat, sans-serif; color: #2b3a7a; vertical-align: bottom; padding-bottom: .14in; white-space: pre; }
+  @top-right { font: 500 8.5pt Montserrat, sans-serif; color: #474c63; vertical-align: bottom; padding-bottom: .14in; }
+}
+@media print {
+  html, body { margin: 0; padding: 0; background: #fff; min-height: 0; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.has-print > :not(#print) { display: none !important; }
+  body.has-print #print { display: block !important; }
+  #print .sheet { break-before: page; }
+  #print .sheet:first-child { break-before: auto; }
+  .doc .keep, .doc .ask, .doc li, .doc tr { break-inside: avoid; }
+  .doc h1, .doc h2, .doc h3, .doc .meta { break-after: avoid; }
+  .doc thead { display: table-header-group; }
+  .doc td.empty { height: 2.2em; }
+  /* A blank page for a pen uses the room its last sheet has left. */
+  .sheet.doc.roomy tr:has(> td.empty, > td.whole) > td { height: var(--row); }
+  /* The last line of a section or a table takes another with it, so no sheet holds one line alone. */
+  .sheet.doc section > :last-child:not(:first-child), .sheet.doc tbody tr:last-child, .sheet.doc li:last-child:not(:first-child) { break-before: avoid; }
+  .doc .msg { break-inside: avoid; }
+  .doc .msg p { orphans: 3; widows: 3; }
+  .doc a { color: inherit; text-decoration: none; }
+  .doc a[data-short]::after { content: '(' attr(data-short) ')'; display: inline-block; margin-left: .3em; font-size: .82em; color: var(--grey); }
+}

@@ -1,0 +1,442 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kit maker checks</title>
+<style>body { margin: 0; font: 14px/1.5 monospace; } pre { white-space: pre-wrap; padding: 20px; } iframe { position: absolute; left: -3000px; top: 0; border: 0; }</style>
+<pre id="out">Running</pre>
+<!-- Holds the page's load event, and so Chrome, until the checks report. -->
+<img src="/hold" alt="">
+<script src="/common"></script>
+<script>
+(async function () {
+  'use strict';
+  var names = await (await fetch('/list')).json();
+  var list = await Promise.all(names.map(async function (path) {
+    var blob = await (await fetch('/file?path=' + encodeURIComponent(path))).blob();
+    return { path: path, file: new File([blob], path.split('/').pop()) };
+  }));
+  for (var size of [[390, 844], [1440, 900]]) {
+    var win = await open('/maker', size[0], size[1]), doc = win.document, at = size[0] + ' wide';
+    var $ = function (id) { return doc.getElementById(id); };
+    var printed = 0, saved = null;
+    win.print = function () { printed++; };
+    win.JIC.save = function (blob, name) { saved = { blob: blob, name: name }; };
+    looks(win, at + ', before a folder');
+    var odd = list.map(function (f) {
+      return f.path === 'my-kit/life/spare.md' ? { path: f.path, file: new File(['# Spare page\n\n<' + '!-- open'], 'spare.md') } : f;
+    }).concat([{ path: 'my-kit/life/home.docx', file: new File(['x'], 'home.docx') }]);
+    result(at + ': three ways in', Array.from(doc.querySelectorAll('.ways button')).filter(function (b) { return b.offsetParent; }).map(function (b) { return b.textContent; }).join(', ') === 'Fill it in here, Paste from a chat, Choose folder');
+    result(at + ': drop it here is said on a wide screen only', !!doc.querySelector('.or').offsetParent === size[0] >= 960);
+    await win.JIC.maker.load(odd);
+    result(at + ': it says what was left out', /Left out.*life\/home\.docx: This is a Word file\. Save it as text\./.test($('check').textContent), $('check').textContent.slice(0, 120));
+    var check = $('check').textContent;
+    result(at + ': both binders, their pages in order', /Life3 pages/.test(check) && /Work2 pages/.test(check), check.slice(0, 80));
+    result(at + ': missing page, page left out, no checklist', /not-yet\.md/.test(check) && /spare\.md/.test(check) && !/checklist/i.test(check));
+    result(at + ': no false secret', !/Looks like a secret/.test(check), check.slice(0, 160));
+    result(at + ': an open hidden note is told', /A hidden note is not closed.*Life, Spare page, line 3/.test($('check').textContent), $('check').textContent.slice(0, 200));
+    looks(win, at + ', checked');
+
+    result(at + ': Print is green until printed', /primary/.test(doc.querySelector('[data-print=life]').className) && /primary/.test(doc.querySelector('[data-print=work]').className));
+    doc.querySelector('[data-print=life]').click();
+    await until(function () { return printed === 1; }, 'the print box');
+    result(at + ': and outlined after', !/primary/.test(doc.querySelector('[data-print=life]').className) && /primary/.test(doc.querySelector('[data-print=work]').className));
+    var sheets = doc.querySelectorAll('#print .sheet');
+    result(at + ': print view has a cover and every page', sheets.length === 4 && doc.body.classList.contains('view-print'), sheets.length);
+    result(at + ': the hidden note is not printed', !/hidden note/i.test($('print').textContent));
+    looks(win, at + ', print view');
+    win.history.back();
+    await until(function () { return !doc.body.classList.contains('view-print'); }, 'Back');
+    result(at + ': Back leaves the print view', !win.location.hash && !$('app').hidden);
+
+    $('who').value = '';
+    doc.querySelector('#pick .primary').click();
+    result(at + ': a name is asked for', $('lock-error').textContent === 'Type a name.');
+    $('who').value = 'Robin';
+    doc.querySelector('#pick .primary').click();
+    var words = Array.from(doc.querySelectorAll('.words li')).map(function (li) { return li.textContent; });
+    result(at + ': six words shown', words.length === 6);
+    result(at + ': the sheet has the file name and the words and no more', $('print').textContent.replace(/[A-Z][a-z]+ \d\d?, 20\d\d/, 'DAY') === 'For Robin.htmlDAYOpens on a computer, not on a phone.' + words.join(''), $('print').textContent);
+    looks(win, at + ', words');
+    result(at + ': no box around the six words', win.getComputedStyle(doc.querySelector('.words')).outlineStyle === 'none');
+    doc.querySelector('[data-do=print]').click();
+    result(at + ': the words print', printed === 2);
+    doc.querySelector('[data-do=type]').click();
+    result(at + ': the words leave the screen', !doc.querySelector('.words') && !$('print').textContent);
+    $('again').value = words.slice(0, 5).join(' ') + ' zzz';
+    $('make').click();
+    result(at + ': wrong words make no file', !saved && $('lock-error').textContent === 'Check word 6.');
+    $('again').value = words.slice(0, 5).join(' ');
+    $('make').click();
+    result(at + ': five words are counted', !saved && $('lock-error').textContent === 'Type six words with spaces between them.');
+    var enter = function () { return $('again').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', cancelable: true })); };
+    result(at + ': Return makes a new line until six words are there', enter() === true && $('again').rows === 6);
+    $('again').value = ' ' + words.join(',  ').toUpperCase() + ' ';
+    $('make').click();
+    await until(function () { return saved; }, 'the locked file');
+    result(at + ': the file is named and saved', saved.name === 'For Robin.html' && $('lock').querySelector('.saved').textContent === 'Saved: For Robin.html');
+    result(at + ': no box around Saved, and Save it again is outlined', win.getComputedStyle($('lock').querySelector('.saved')).outlineStyle === 'none' && !doc.querySelector('#lock .primary'));
+    result(at + ': the words are gone from the page', !doc.querySelector('#again, .words') && !win.location.hash && !$('print').textContent);
+    var text = await saved.blob.text();
+    result(at + ': the file shows nothing about the inside', !/The first hour|letter\.txt|Robin Fields/.test(text) && text.indexOf(words.join(' ')) < 0);
+    result(at + ': no errors, nothing blocked', !win.errors.length, win.errors.join('; '));
+    await fetch('/locked?words=' + encodeURIComponent(words.join(' ')), { method: 'POST', body: saved.blob });
+
+    await pasteWay(size, at);
+    await fillWay(size, at);
+    await lastFixes(size, at);
+  }
+  report(lines.join('\n'));
+
+  // ── Helpers for the two new ways ──
+
+  async function start(size) {
+    var win = await open('/maker', size[0], size[1]);
+    win.printed = 0;
+    win.saved = null;
+    win.print = function () { win.printed++; };
+    win.JIC.save = function (blob, name) { win.saved = { blob: blob, name: name }; };
+    return win;
+  }
+  function tools(win) {
+    var doc = win.document;
+    var t = {
+      doc: doc,
+      $: function (id) { return doc.getElementById(id); },
+      box: function (name, column, row) {
+        return Array.from(doc.querySelectorAll('#page textarea')).filter(function (b) {
+          return b.dataset.n === name && (column === undefined || b.dataset.c === String(column)) && (row === undefined || b.dataset.e === String(row));
+        })[0];
+      },
+      type: function (box, value) { box.value = value; box.dispatchEvent(new win.Event('input', { bubbles: true })); },
+      go: async function (hash) { win.location.hash = hash; await wait(120); },
+      press: function (text) {
+        var b = Array.from(doc.querySelectorAll('button, a.btn')).filter(function (x) { return x.offsetParent && x.textContent === text; })[0];
+        if (!b) throw new Error('no button ' + text);
+        b.click();
+      },
+      asks: function () { var e = new win.Event('beforeunload', { cancelable: true }); win.dispatchEvent(e); return e.defaultPrevented; }
+    };
+    return t;
+  }
+
+  function emptyNumber(text) { var m = /(\d+) empty/.exec(text); return m ? Number(m[1]) : 0; }
+  /* The number at the top, the page list added up, and the check. */
+  async function counts(win, key) {
+    var t = tools(win), doc = t.doc;
+    var head = emptyNumber(t.$('filled').textContent);
+    var list = Array.from(doc.querySelectorAll('#page-list .state')).reduce(function (n, s) { return n + emptyNumber(s.textContent); }, 0);
+    t.$('done').click();
+    await until(function () { return !t.$('steps').hidden && doc.querySelector('.binder.' + key + ' summary'); }, 'the check step');
+    var binder = doc.querySelector('.binder.' + key);
+    var total = emptyNumber(binder.querySelector('summary').textContent.replace(/^.*pages?/, ''));
+    var rows = Array.from(binder.querySelectorAll('li .state')).reduce(function (n, s) { return n + emptyNumber(s.textContent); }, 0);
+    return { head: head, list: list, total: total, rows: rows };
+  }
+
+  async function lastFixes(size, at) {
+    at += ', last';
+    var wide = size[0] >= 960;
+    var win = await start(size), t = tools(win), doc = t.doc, $ = t.$;
+
+    // A reload lands on the page that was showing.
+    var again = await open('/maker#/fill/life/bills', size[0], size[1]);
+    result(at + ': a reload lands on the same page', !!again.document.querySelector('#page h3') && again.document.querySelector('#page h3').textContent === 'Bills' && !again.errors.length);
+    again.frameElement.remove();
+
+    await t.go('#/fill/life/start-here');
+    var top = doc.querySelector('#page textarea').getBoundingClientRect().top;
+    if (!wide) {
+      result(at + ': the first box starts above 260', top < 260, Math.round(top) + 'px');
+      result(at + ': no Back and Next at the top, Print at the foot', !doc.querySelector('.page-pick button') && !doc.querySelector('.print-top').offsetParent && !!doc.querySelector('.print-foot').offsetParent);
+    }
+    var fields = Array.from(doc.querySelectorAll('textarea.field, select.field')).filter(function (f) { return f.offsetParent; });
+    result(at + ': every box 48 high with 18 type', fields.every(function (f) { return f.getBoundingClientRect().height >= 47.5 && win.getComputedStyle(f).fontSize === '18px'; }));
+    result(at + ': Your name is first', doc.querySelector('#page textarea').dataset.n === 'your-name');
+    var leave = doc.querySelector('[data-leave="start-here.family"]'), boxBefore = t.box('start-here.family');
+    result(at + ': Leave out comes after its box, on the label\'s line',
+      !!(boxBefore.compareDocumentPosition(leave) & 4) && leave.getBoundingClientRect().bottom <= boxBefore.getBoundingClientRect().top + 1 && leave.getBoundingClientRect().height >= 44);
+
+    await t.go('#/fill/life/home');
+    result(at + ': before a name, the pages say you', /Who depends on you(?! name)/.test($('page').textContent) && !/your name/i.test($('page').textContent), ($('page').textContent.match(/.{20}your name.{20}/i) || [''])[0]);
+    await t.go('#/fill/work/who-to-call');
+    result(at + ': News about your name is not asked', !t.box('who-to-call.news-about-your-name'));
+    await t.go('#/fill/work/if-we-must-close');
+    result(at + ': the closing-day blanks are not asked', !t.box('if-we-must-close.reason') && !t.box('if-we-must-close.time'));
+
+    // Added rows cannot be wiped by one press.
+    await t.go('#/fill/life/home');
+    var row = doc.querySelector('[data-row]').dataset.row;
+    var out = function () { return doc.querySelector('[data-leave="' + row + '"]'); };
+    result(at + ': empty rows can be left out', out().textContent === 'Leave out these rows' && !!out().offsetParent);
+    t.type(t.box(row, 0, 0), 'Aunt Bea');
+    result(at + ': not once something is written', !out().offsetParent);
+    doc.querySelector('[data-row="' + row + '"]').click();
+    result(at + ': nor after a redraw', !out().offsetParent);
+    t.type(t.box(row, 0, 0), '');
+    result(at + ': and again when they are empty', !!out().offsetParent);
+
+    // One count, with a project added and a page left out.
+    t.type(t.box(row, 0, 0), 'Aunt Bea');
+    await t.go('#/fill/life/project-page');
+    var before = emptyNumber($('filled').textContent);
+    t.press('Add a project');
+    result(at + ': a project counts once it is added', emptyNumber($('filled').textContent) > before);
+    await t.go('#/fill/life/papers');
+    t.press('Leave this page out');
+    var n = await counts(win, 'life');
+    result(at + ': one count everywhere', n.head > 0 && n.head === n.total && n.total === n.rows && (!wide || n.head === n.list), JSON.stringify(n));
+
+    // A left-out page is not pointed to.
+    await t.go('#/fill/work/bills-to-keep-paid');
+    t.press('Leave this page out');
+    await t.go('#/fill/work/first-hour');
+    t.type(t.box('your-name'), 'Sam');
+    t.type(t.box('your-person-at-work'), 'June Rivera');
+    doc.querySelector('[data-leave="second-person-at-work"]').click();
+    doc.querySelector('[data-leave="first-hour.who-handles-staff-matters"]').click();
+    $('done').click();
+    await until(function () { return !$('steps').hidden && doc.querySelector('[data-print=work]'); }, 'the check step');
+    var printed = win.printed;
+    doc.querySelector('[data-print=work]').click();
+    await until(function () { return win.printed > printed; }, 'the Work print');
+    var text = $('print').textContent;
+    result(at + ': a one-person business drops the staff parts', !/If they do not answer/.test(text) && !/was let go/.test(text) && /Tell June Rivera\./.test(text) && /None/.test(text), text.slice(0, 300));
+    result(at + ': no row points to a page that was left out', !Array.from(doc.querySelectorAll('#print td')).some(function (td) { return td.textContent.trim() === 'Bills to keep paid'; }));
+    win.history.back();
+    await until(function () { return !doc.body.classList.contains('view-print'); }, 'Back');
+
+    // A secret is named by its box, linked, and never out of sight.
+    await t.go('#/fill/life/home');
+    t.type(t.box(row, 0, 0), 'password is hunter2');
+    $('done').click();
+    await until(function () { return !$('steps').hidden && $('check').querySelector('.warn a'); }, 'the warning');
+    var link = $('check').querySelector('.warn a');
+    result(at + ': the check names the box and links it', /^Life, The house and everyday life, Who depends on Sam|^Life, The house and everyday life, /.test(link.textContent) && link.getAttribute('href') === '#/fill/life/home', link.textContent);
+
+    t.press('Save my answers for Life');
+    var name = win.saved.name, saved = await win.saved.blob.text();
+    result(at + ': the saved file has the day and time in its name', /^my-answers-life-\d{4}-\d\d-\d\d-\d{4}\.txt$/.test(name), name);
+    result(at + ': and it is said that it is not locked', $('save-note').textContent === 'Saved ' + name + ', usually to Downloads. Not locked: anyone can read it.', $('save-note').textContent);
+
+    // A Word file dropped on the fill-in screen.
+    await t.go('#/fill/life/home');
+    var data = new win.DataTransfer();
+    data.items.add(new win.File(['x'], 'home.docx'));
+    doc.body.dispatchEvent(new win.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    await wait(100);
+    result(at + ': a Word file dropped here is told here', $('fill-error').textContent === 'This is a Word file. Save it as text.' && !!$('fill-error').offsetParent);
+    result(at + ': no errors', !win.errors.length, win.errors.join('; '));
+    win.frameElement.remove();
+
+    // Opening saved answers shows them all.
+    win = await start(size); t = tools(win); doc = t.doc; $ = t.$;
+    var file = new win.DataTransfer();
+    file.items.add(new win.File([saved + 'project-page.what-it-is = A garden plan\n'], name));
+    $('saved-picker').files = file.files;
+    $('saved-picker').dispatchEvent(new win.Event('change'));
+    await until(function () { return !$('paste').hidden && !$('came').hidden; }, 'the saved answers');
+    t.press('Next');
+    await until(function () { return !$('fill').hidden; }, 'Next');
+    result(at + ': saved answers open on everything', $('fill-title').textContent === 'Fill it in' && !$('everything-label').offsetParent);
+    await t.go('#/fill/life/home');
+    result(at + ': what was saved is in its box', !!t.box(row, 0, 0) && t.box(row, 0, 0).value === 'password is hunter2');
+    await t.go('#/fill/life/project-page');
+    result(at + ': a line with no project name shows too', Array.from(doc.querySelectorAll('#page textarea')).some(function (b) { return /A garden plan/.test(b.value); }) || /A garden plan/.test($('page').textContent));
+    result(at + ': no errors after opening', !win.errors.length, win.errors.join('; '));
+    win.frameElement.remove();
+  }
+
+  /* From the check step: print view, lock, and the locked file opened with its six words. */
+  async function lockAndOpen(win, size, at, must, mustNot) {
+    var t = tools(win), doc = t.doc, $ = t.$;
+    var before = win.printed;
+    doc.querySelector('[data-print=life]').click();
+    await until(function () { return win.printed > before; }, 'the print box');
+    result(at + ': print view shows the answers', must.every(function (m) { return $('print').textContent.indexOf(m) >= 0; }));
+    result(at + ': print view leaves out what stays out', !mustNot.some(function (m) { return $('print').textContent.indexOf(m) >= 0; }));
+    win.history.back();
+    await until(function () { return !doc.body.classList.contains('view-print'); }, 'Back');
+    result(at + ': Back returns to the check step', win.location.hash === '#/check' && !$('steps').hidden, win.location.hash);
+    $('who').value = 'Robin';
+    doc.querySelector('#pick .primary').click();
+    var words = Array.from(doc.querySelectorAll('.words li')).map(function (li) { return li.textContent; });
+    result(at + ': the words take the focus and the sheet has a date', doc.activeElement.className === 'words' && /20\d\d/.test($('print').querySelector('h1').textContent));
+    result(at + ': closing now asks first', t.asks());
+    doc.querySelector('[data-do=type]').click();
+    $('again').value = words.join(' ');
+    win.saved = null;
+    $('make').click();
+    await until(function () { return win.saved; }, 'the locked file');
+    var file = await open(URL.createObjectURL(win.saved.blob), size[0], size[1]), inside = file.document;
+    inside.getElementById('words').value = words.join(' ');
+    inside.getElementById('go').click();
+    await until(function () { return inside.getElementById('gate').hidden; }, 'the locked file to open');
+    var shown = '';
+    for (var page of ['start-here', 'bills']) {
+      file.location.hash = '#/life/' + page;
+      await wait(150);
+      shown += inside.getElementById('app').textContent;
+    }
+    result(at + ': the locked file opens with the answers', must.every(function (m) { return shown.indexOf(m) >= 0; }), shown.slice(0, 200));
+    result(at + ': no errors in the locked file', !file.errors.length && !file.ran, file.errors.join('; '));
+    file.frameElement.remove();
+    return words;
+  }
+
+  async function pasteWay(size, at) {
+    at += ', paste';
+    var win = await start(size), t = tools(win), doc = t.doc, $ = t.$;
+    t.press('Paste from a chat');
+    await until(function () { return !$('paste').hidden; }, 'the paste screen');
+    result(at + ': the paste screen has its own address', win.location.hash === '#/paste' && $('steps').hidden);
+    $('add').click();
+    result(at + ': an empty box is asked for', $('paste-error').textContent === 'Paste the answers first.');
+    var bad = '<img src=x onerror="window.ran=1"><script>window.ran=1<' + '/script>';
+    $('pasted').value = 'Here you go!\n===== JUST IN CASE ANSWERS: life =====\nyour-name = Sam\nstart-here.family = June Rivera, (212) 555-0164\nbills.phone = ';
+    $('add').click();
+    result(at + ': a cut end is said', /The end did not come in\. Paste the rest\./.test($('came-list').textContent), $('came-list').textContent);
+    $('pasted').value = 'bills.phone = Visa ending 4821 | $60 a month | Keep\nbills.gardener = Cash on Fridays\nnowhere.thing = ' + bad + '\nstart-here.' + bad + ' = Sunny\n' +
+      'project-page:' + bad + '.name-of-the-project = ' + bad + '\nto-do = Find out who holds the will\n===== END =====';
+    $('add').click();
+    result(at + ': how many came in', /^\d+ answers came in$/.test($('came-title').textContent), $('came-title').textContent);
+    result(at + ': no place found is listed', /No place found.*nowhere\.thing/.test($('came-list').textContent), $('came-list').textContent);
+    result(at + ': a name of the chat\'s own is under Also, not lost', /Added at the bottom of a page.*Bills: Gardener, Cash on Fridays/.test($('came-list').textContent) && !/No place found[^]*bills\.gardener/.test($('came-list').textContent), $('came-list').textContent);
+    result(at + ': to do is listed', /To do.*Find out who holds the will/.test($('came-list').textContent));
+    result(at + ': the second part clears the warning', !/did not come in/.test($('came-list').textContent));
+    looks(win, at + ' screen');
+    t.press('Next');
+    await until(function () { return !$('fill').hidden; }, 'Next');
+    result(at + ': on to the empty places', $('fill-title').textContent === 'Fill in the rest' && !$('everything').checked && /^#\/fill\/life\//.test(win.location.hash), win.location.hash);
+    await t.go('#/fill/life/start-here');
+    result(at + ': what came in is not asked again', !t.box('your-name') && !t.box('start-here.family') && !!t.box('start-here.close-friend'));
+    $('everything').click();
+    result(at + ': Show everything shows it', t.box('your-name').value === 'Sam' && t.box('start-here.family').value === 'June Rivera, (212) 555-0164');
+    looks(win, at + ', the rest');
+    await t.go('#/fill/life/bills');
+    result(at + ': and can be changed on its page', t.box('bills.gardener') && t.box('bills.gardener').value === 'Cash on Fridays');
+    await t.go('#/fill/life/project-page');
+    result(at + ': pasted words are never a page', !win.ran && !doc.querySelector('#app img, #app script'));
+    t.press('Save my answers');
+    var text = await win.saved.blob.text();
+    result(at + ': the saved file reads back', /^my-answers-life-[\d-]+\.txt$/.test(win.saved.name) && win.JIC.readAnswers(text).values['your-name'] === 'Sam' && /to-do = Find out/.test(text));
+    result(at + ': saved, so closing does not ask', !t.asks() && $('save-state').textContent === 'Saved ' + win.saved.name + ', usually to Downloads. Not locked: anyone can read it.');
+    $('done').click();
+    await until(function () { return !$('steps').hidden && $('check').textContent; }, 'the check step');
+    result(at + ': the check counts what is empty', /empty/.test($('check').textContent) && /Find out who holds the will/.test($('check').textContent));
+    looks(win, at + ', checked');
+    await lockAndOpen(win, size, at, ['Sam', 'June Rivera', 'Visa ending 4821'], ['Find out who holds', 'nowhere']);
+    result(at + ': nothing ran, no errors', !win.ran && !win.errors.length, win.errors.join('; '));
+
+    // The saved file, opened another day.
+    win = await start(size); t = tools(win); doc = t.doc; $ = t.$;
+    var pick = function (name, content) {
+      var data = new win.DataTransfer();
+      data.items.add(new win.File([content], name));
+      $('saved-picker').files = data.files;
+      $('saved-picker').dispatchEvent(new win.Event('change'));
+    };
+    pick('home.docx', 'x');
+    result(at + ': a Word file is told apart', $('folder-error').textContent === 'This is a Word file. Save it as text.');
+    pick('my-answers-life.txt', text);
+    await until(function () { return !$('paste').hidden && !$('came').hidden; }, 'the saved answers');
+    result(at + ': a saved file opens', /answers came in/.test($('came-title').textContent) && !t.asks(), $('came-title').textContent);
+    win.frameElement.remove();
+  }
+
+  async function fillWay(size, at) {
+    at += ', fill';
+    var win = await start(size), t = tools(win), doc = t.doc, $ = t.$;
+    var wide = size[0] >= 960;
+    t.press('Fill it in here');
+    await until(function () { return !$('fill').hidden; }, 'the form');
+    result(at + ': Life or Work is asked', win.location.hash === '#/fill' && !$('pick-binder').hidden);
+    looks(win, at + ', Life or Work');
+    t.press('Life');
+    await until(function () { return $('page').querySelector('textarea'); }, 'the first page');
+    result(at + ': the first page', win.location.hash === '#/fill/life/start-here' && $('page').querySelector('h3').textContent === 'Start here', win.location.hash);
+    result(at + ': the list on a wide screen, Back and Next on a phone', !!$('page-list').offsetParent === wide && !!$('page-select').offsetParent === !wide);
+    result(at + ': the one line, once', doc.body.innerText.split('Nothing you type here leaves this computer.').length === 2);
+    result(at + ': every box has a label', Array.from(doc.querySelectorAll('#page textarea')).every(function (b) { return b.labels.length === 1 && b.labels[0].textContent; }));
+    result(at + ': how much is left', /^\d{3} empty$/.test($('filled').textContent), $('filled').textContent);
+    result(at + ': nothing typed, so closing does not ask', !t.asks());
+    looks(win, at + ', first page');
+    var first = $('page').querySelector('textarea');
+    first.focus();
+    first.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    result(at + ': Enter goes to the next box', doc.activeElement !== first && doc.activeElement.tagName === 'TEXTAREA');
+    t.type(t.box('your-name'), 'Sam');
+    t.type(t.box('start-here.family'), 'June Rivera, (212) 555-0164');
+    t.type(t.box('start-here.pets'), 'The alarm code is 5512');
+    result(at + ': the secret warning beside the box, nothing stops', t.box('start-here.pets').parentNode.querySelector('.secret').textContent === 'Looks like a secret: a password or code' && !t.box('start-here.pets').disabled);
+    t.type(t.box('start-here.pets'), 'Biscuit, a dog');
+    result(at + ': and it goes away', !t.box('start-here.pets').parentNode.querySelector('.secret').textContent);
+    result(at + ': not saved, and closing asks', t.asks() && $('save-state').textContent === 'Not saved');
+
+    t.press('Print this page');
+    await until(function () { return win.printed === 1; }, 'the one page');
+    result(at + ': one page prints by itself', doc.querySelectorAll('#print .sheet').length === 1 && /June Rivera/.test($('print').textContent));
+    win.history.back();
+    await until(function () { return !doc.body.classList.contains('view-print'); }, 'Back to the form');
+    result(at + ': Back returns to the page, with what was typed', win.location.hash === '#/fill/life/start-here' && t.box('your-name').value === 'Sam');
+
+    $('page-next').click();
+    await wait(150);
+    result(at + ': Next page', win.location.hash === '#/fill/life/how-to-get-in', win.location.hash);
+    win.history.back();
+    await until(function () { return win.location.hash === '#/fill/life/start-here' && !!t.box('start-here.family'); }, 'Back from the next page');
+    result(at + ': the back button works', win.location.hash === '#/fill/life/start-here' && t.box('start-here.family').value !== '');
+
+    var row = doc.querySelector('[data-row]').dataset.row;
+    t.type(t.box(row, 0, 0), 'Rent');
+    doc.querySelector('[data-row="' + row + '"]').click();
+    result(at + ': Add a row', !!t.box(row, 0, 1) && doc.activeElement === t.box(row, 0, 1));
+    t.type(t.box(row, 0, 1), 'Camp | fees');
+    var leave = doc.querySelector('[data-leave="start-here.close-friend"]');
+    leave.click();
+    result(at + ': a row is left out', !t.box('start-here.close-friend') && !!doc.querySelector('[data-back="start-here.close-friend"]'));
+    doc.querySelector('[data-back="start-here.close-friend"]').click();
+    result(at + ': and brought back', !!t.box('start-here.close-friend'));
+    doc.querySelector('[data-leave="start-here.neighbor-who-can-walk-over"]').click();
+
+    await t.go('#/fill/life/papers');
+    t.press('Leave this page out');
+    result(at + ': a page is left out', !doc.querySelector('#page textarea') && !doc.querySelector('[data-print-page]'));
+    looks(win, at + ', left out');
+    t.press('Bring it back');
+    result(at + ': and brought back', !!doc.querySelector('#page textarea'));
+
+    await t.go('#/fill/life/project-page');
+    result(at + ': no project yet, one button', !doc.querySelector('#page textarea') && !!doc.querySelector('[data-copy]'));
+    t.press('Add a project');
+    var name = 'project-page:project-1.name-of-the-project';
+    t.type(t.box(name), '<img src=x onerror="window.ran=1">Quiz Night');
+    t.press('Add a project');
+    result(at + ': two projects', !!t.box('project-page:project-2.name-of-the-project'));
+    doc.querySelector('[data-leave="project-page:project-2"]').click();
+    result(at + ': an empty project goes away', !t.box('project-page:project-2.name-of-the-project') && t.box(name).value !== '');
+    result(at + ': a typed name is never a page', !win.ran && !doc.querySelector('#app img'));
+    looks(win, at + ', a project');
+
+    await t.go('#/fill/life/home');
+    looks(win, at + ', a page of rows');
+    await t.go('#/fill/work');
+    result(at + ': Work starts at The first hour', $('page').querySelector('h3').textContent === 'The first hour', win.location.hash);
+    await t.go('#/fill/work/system-page');
+    t.press('Add a system');
+    result(at + ': Add a system', !!t.box('system-page:system-1.name-of-the-system'));
+    looks(win, at + ', a system');
+    await t.go('#/fill/life/start-here');
+    t.press('Save my answers');
+    result(at + ': saved', /^my-answers-life-[\d-]+\.txt$/.test(win.saved.name) && !t.asks());
+    var text = await win.saved.blob.text();
+    result(at + ': the file holds it all', /start-here\.neighbor-who-can-walk-over = leave out/.test(text) && /project-page:project-1\./.test(text) && /Camp \/ fees/.test(text), text);
+    result(at + ': nothing is kept in the browser', !win.localStorage.length && !win.sessionStorage.length && !doc.cookie);
+
+    $('done').click();
+    await until(function () { return !$('steps').hidden && $('check').textContent; }, 'the check step');
+    result(at + ': check lists the empty places by page, as counts', /Start here\d+ empty/.test($('check').textContent), $('check').textContent.slice(0, 160));
+    await lockAndOpen(win, size, at, ['Sam', 'June Rivera', 'Biscuit'], ['Neighbor who can walk over']);
+    result(at + ': no errors', !win.errors.length, win.errors.join('; '));
+    win.frameElement.remove();
+  }
+})().catch(function (e) { report(lines.join('\n') + '\nCHECK CRASHED ' + e.stack); });
+</script>

@@ -1,0 +1,7 @@
+# Your own kit stays on this computer. Git never uploads it.
+/my-kit/
+/For *.html
+my-answers-*.txt
+
+.DS_Store
+node_modules/

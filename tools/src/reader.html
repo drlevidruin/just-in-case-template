@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>{{FONTS}}</style>
+<style>{{STYLE}}</style>
+</head>
+<body>
+<div id="gate">
+  <div class="band"></div>
+  <form id="open" novalidate>
+    <h1>{{TITLE}}</h1>
+    <p class="on-computer">Open this on a computer.</p>
+    <label class="label" for="words">Six words</label>
+    <textarea class="field" id="words" rows="6" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea>
+    <p class="error" id="gate-error" role="alert"></p>
+    <button class="btn primary" id="go">Open</button>
+  </form>
+  <noscript><p class="error">Open this file in Chrome, Edge, Safari or Firefox.</p></noscript>
+</div>
+<div id="app" hidden></div>
+<div id="print"></div>
+<style id="print-css"></style>
+<script type="application/json" id="locked">{{DATA}}</script>
+<script type="application/json" id="word-list">{{WORDS}}</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>
