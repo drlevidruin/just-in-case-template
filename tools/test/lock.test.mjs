@@ -40,7 +40,7 @@ test('the word list and the pick', () => {
   assert.equal(J.normalize('  Abacus,  ABIDE-ability.\n2 '), 'abacus abide ability');
 });
 
-test('a locked file made by the page opens with Node', async () => {
+test("a locked file built by the page's lock code opens with Node", async () => {
   const sealed = await J.seal(J.pack(kit, files), WORDS, '<Robin> {{DATA}}', '2000-01-01');
   const page = J.lockedFile(block('reader-template'), '/* fonts */', '<Robin> {{DATA}}', sealed).join('');
   assert.ok(!page.includes('Secretpagetitle') && !page.includes('letter.txt'), 'nothing about the inside can be read');

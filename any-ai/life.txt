@@ -231,13 +231,13 @@ papers.already-paid-for
 papers.what-your-name-asked-for
 
 Page photos-and-files
-Each indented one takes: Where it is | Where the sign-in is kept
+Each indented one takes: Where it is
   photos-and-files.photos-on-the-phone
   photos-and-files.online-photo-albums
   photos-and-files.family-videos
   photos-and-files.important-documents
   photos-and-files.old-drives-cameras-and-phones
-photos-and-files.where-they-are.new: What | Where it is | Where the sign-in is kept
+photos-and-files.where-they-are.new: What | Where it is
 photos-and-files.the-drive-for-copies: an empty drive kept for copies
 
 Page side-projects
@@ -251,7 +251,6 @@ project-page:NAME.name-of-the-project: its name only
 project-page:NAME.what-it-does
 project-page:NAME.who-uses-it
 project-page:NAME.what-it-costs
-project-page:NAME.where-its-sign-in-is-kept
 project-page:NAME.what-should-happen: keep, hand over to whom, or close
 project-page:NAME.who-takes-it-over
 project-page:NAME.address-or-place: address or place only

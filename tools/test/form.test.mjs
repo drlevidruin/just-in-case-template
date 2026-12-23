@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { placeList } from '../make-any-ai.mjs';
 import { HERE, J } from './load.mjs';
 
 const read = (key) => {
@@ -182,6 +183,7 @@ test('private places: health, and where or with whom keys, codes and passwords a
     const found = is(key, part);
     assert.ok(found.length && found.every((p) => p.private), `${key} ${part}`);
   }
+  assert.equal(is('life', 'where-its-sign-in-is-kept')[0].private, true);
   assert.equal(is('life', 'start-here.pets')[0].private, false);
   assert.equal(is('life', 'how-to-get-in.password-manager')[0].private, false);
 });
@@ -444,4 +446,26 @@ test('answers are only data', () => {
 test('the source can sit inside a script in the kit maker', () => {
   const source = fs.readFileSync(path.join(HERE, '..', 'src', 'form.js'), 'utf8');
   assert.ok(!/<\/script|<!--/i.test(source));
+});
+
+test('the chat list never asks where a sign-in is kept', () => {
+  const list = placeList('life');
+  assert.ok(!/sign-in is kept|where-its-sign-in/i.test(list));
+  assert.ok(list.includes('photos-and-files.where-they-are.new: What | Where it is\n'));
+});
+
+test('a page or a project left out on the screen does not print what was typed on it', () => {
+  const values = J.withoutLeft({ home: 'leave out', 'home.plumber': 'Typed Then Left', 'project-page:quiz': 'leave out',
+    'project-page:quiz.web-address': 'quiz.example.com', 'bills.phone': 'Visa', 'your-name': 'Sam' });
+  assert.deepEqual(Object.keys(values).sort(), ['bills.phone', 'home', 'project-page:quiz', 'your-name']);
+  const out = J.fill(J.BLANKS.life, { values });
+  assert.ok(!('home.md' in out) && !Object.values(out).join('').includes('Typed Then Left'));
+});
+
+test('a box with no first line goes to the binder its names belong to', () => {
+  const work = ['your-name = Sam', 'first-hour.owner-board-chair-or-partner = Jo', 'quiet-days.who-to-tell = Jo'].join('\n');
+  assert.equal(J.readAfter(work, J.BLANKS, 'life').binder, 'work');
+  assert.equal(J.readAfter('bills.phone = Visa', J.BLANKS, 'life').unplaced.length, 0);
+  assert.equal(J.readAfter('your-name = Sam', J.BLANKS, 'work').values['your-name'], 'Sam');
+  assert.equal(J.readAfter('hello', J.BLANKS, 'life'), null);
 });

@@ -8,7 +8,7 @@
      the keys, codes and passwords are. A chat never asks for it; the person types it on their own computer. */
   J.PRIVATE_WORDS = ['doctor', 'medicine', 'allerg', 'illness', 'implant',
     'spare key', 'has keys', 'keys are', 'key is', 'access key', 'alarm code', 'door codes', 'codes are', 'backup code',
-    'recovery code', 'code is', 'passcode', 'password notebook', 'notebook is', 'printed sheet', 'sheet is', 'stick', 'six words'];
+    'recovery code', 'code is', 'passcode', 'password notebook', 'notebook is', 'its sign-in is kept', 'printed sheet', 'sheet is', 'stick', 'six words'];
   /* A pet's food and medicine are not anybody's health record. */
   var NOT_PRIVATE_LABEL = /^pets$/i;
 
@@ -429,6 +429,14 @@
     return best;
   }
 
+  /* A box with no first line, pasted after another one. It goes where the last one went, unless more of
+     its lines have a place in the other binder. Null when the last binder takes none of it. */
+  J.readAfter = function (text, blanks, last) {
+    var same = J.readAnswers(text, blanks[last]), any = J.readAnswers(text, blanks);
+    if (any.binder && any.binder !== last && any.unplaced.length < same.unplaced.length) return any;
+    return Object.keys(same.values).length || same.todo.length ? same : null;
+  };
+
   /* The chat's text as { binder, values, todo, cut, unplaced }. blanks is the blank binder, or both as
      { life: texts, work: texts }. Without it (and without J.BLANKS) nothing can be called "no place". */
   J.readAnswers = function (text, blanks) {
@@ -836,6 +844,20 @@
     Object.keys(changed).forEach(function (k) { values[k] = changed[k]; });
     return full;
   }
+
+  /* For the screens. A page or a project marked left out there takes its answers with it, since they are
+     no longer on the screen. They stay with the answers, so Bring it back returns them. */
+  J.withoutLeft = function (values) {
+    var out = {};
+    Object.keys(values).forEach(function (name) {
+      var page = name.split('.')[0];
+      var under = [page.split(':')[0], page].some(function (p) {
+        return p !== name && own(values, p) && LEAVE_OUT.test(String(values[p]).trim());
+      });
+      if (!under) out[name] = values[name];
+    });
+    return out;
+  };
 
   /* The filled pages, contents.md included, as { 'file.md': text }. */
   J.fill = function (binder, answers) {

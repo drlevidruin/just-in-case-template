@@ -167,6 +167,7 @@
         if (!has) given.values[name] = '';
       });
     });
+    given.values = J.withoutLeft(given.values);
     return given;
   }
 
@@ -441,10 +442,7 @@
     var got = null;
     /* The second half of a long answer has no first line, so it goes where the first half went. */
     if (chosen) got = J.readAnswers(text, J.BLANKS[chosen]);
-    else if (last && !/JUST\s+IN\s+CASE\s+ANSWERS/i.test(text)) {
-      got = J.readAnswers(text, J.BLANKS[last]);
-      if (!Object.keys(got.values).length && !got.todo.length) got = null;
-    }
+    else if (last && !/JUST\s+IN\s+CASE\s+ANSWERS/i.test(text)) got = J.readAfter(text, J.BLANKS, last);
     if (!got) got = J.readAnswers(text);
     var key = chosen || got.binder || last;
     var found = Object.keys(got.values).length + got.todo.length + got.unplaced.length;

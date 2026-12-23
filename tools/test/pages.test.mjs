@@ -51,7 +51,7 @@ test('the contents file', () => {
   assert.deepEqual(c.groups.map((g) => [g.name, g.items.map((i) => i.file)]), [['Start', ['one.md', 'two.md']], ['Later', ['three.md']]]);
 });
 
-test('the folder: pages in order, a missing page, a page left out, dot files and the checklist', () => {
+test('the folder: pages in order, a missing page, a page not listed, dot files and the checklist', () => {
   const found = fixture();
   assert.deepEqual(Object.keys(found.binders).sort(), ['life', 'work']);
   assert.deepEqual(found.files.map((f) => f.name), ['letter.txt', 'photo.bin']);

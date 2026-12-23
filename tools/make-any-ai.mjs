@@ -90,6 +90,10 @@ const HINTS = {
   'side-projects.projects.new': 'What | Who uses it | keep, hand over to whom, or close | By when',
   'project-page.what-should-happen': 'keep, hand over to whom, or close',
   'photos-and-files.the-drive-for-copies': 'an empty drive kept for copies',
+  // The pages have a third column, where the sign-in is kept. That one is typed at home, not in a chat.
+  ...Object.fromEntries(['photos-on-the-phone', 'online-photo-albums', 'family-videos', 'important-documents',
+    'old-drives-cameras-and-phones'].map((name) => [`photos-and-files.${name}`, 'Where it is'])),
+  'photos-and-files.where-they-are.new': 'What | Where it is',
   'home.pets': 'Pet and what it needs | Who steps in',
   'bills.rent-or-home-loan': 'How to pay it, with the amount | When it is due',
   'start-here.do-not-close-these-yet.new': 'What | Why it must stay (also the account or card the job or the family depends on)',
