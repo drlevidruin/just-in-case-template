@@ -230,10 +230,14 @@ async function reader(file) {
     } catch (e) {
       if (WHICH !== 'safari') throw e;
       console.log('  from disk: ' + one(e.message));
-      // Safari's driver may refuse files. The rest is then tried from this machine's own web server, and marked.
+      // Safari's driver may refuse files. What the window held is noted first, then the rest is tried
+      // from this machine's own web server, and marked.
+      let got = 'nothing that a script could read';
+      try {
+        got = await run('return [location.protocol, document.readyState, document.title || "no title", (document.body ? document.body.innerText.slice(0, 120) : "") || "no words", document.documentElement.outerHTML.length + " letters of page"].join(" / ");');
+      } catch (x) { got = x.message; }
       overHttp = true;
       await open(file, '#words');
-      const got = await run('return [location.protocol, document.readyState, document.title, document.body ? document.body.innerText.slice(0, 120) : "no body", document.documentElement.outerHTML.length + " letters of page"].join(" / ");');
       overHttp = false;
       throw new NotTried('the driver would not show a file from the disk. The window held: ' + got);
     }
