@@ -1,0 +1,61 @@
+# The kit maker and a locked file, opened from the disk in real browsers: node tools/test/browsers.mjs
+# Runs by hand, and on a branch named proof/... On a push the Mac job runs only when the commit
+# message says [mac].
+name: Browsers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['proof/**']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows
+    # Only here, so that people who copy the template never run it by accident.
+    if: github.repository == 'drlevidruin/just-in-case-template'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Keep the files byte for byte
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chrome
+        run: node tools/test/browsers.mjs chrome
+        timeout-minutes: 4
+      - name: Edge
+        if: ${{ !cancelled() }}
+        run: node tools/test/browsers.mjs edge
+        timeout-minutes: 4
+      - name: Firefox
+        if: ${{ !cancelled() }}
+        run: node tools/test/browsers.mjs firefox
+        timeout-minutes: 4
+
+  mac:
+    name: Mac
+    needs: windows
+    if: github.repository == 'drlevidruin/just-in-case-template' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mac]'))
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Safari
+        run: |
+          sudo safaridriver --enable
+          node tools/test/browsers.mjs safari
+        timeout-minutes: 4
+      - name: Chrome
+        if: ${{ !cancelled() }}
+        run: node tools/test/browsers.mjs chrome
+        timeout-minutes: 4
+      - name: Firefox
+        if: ${{ !cancelled() }}
+        run: node tools/test/browsers.mjs firefox
+        timeout-minutes: 4
