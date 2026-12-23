@@ -22,6 +22,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'jic-' + WHICH + '-'));
 const downloads = WHICH === 'safari' ? path.join(os.homedir(), 'Downloads') : path.join(scratch, 'downloads');
 fs.mkdirSync(downloads, { recursive: true });
 const before = new Set(fs.readdirSync(downloads));
+// Where the files to be opened are put: for Safari, inside Downloads, where a person's copy would be.
+const opening = WHICH === 'safari' ? fs.mkdtempSync(path.join(downloads, 'jic-open-')) : path.join(scratch, 'open');
 
 // ── The table ──
 
@@ -109,9 +111,17 @@ async function element(selector) {
 /* The driver scrolls only when a button is outside the window, and the form keeps a bar along the bottom
    that may lie over one. So it is brought to the middle first, as a person scrolling would. */
 async function click(selector) {
-  const id = await element(selector);
-  await run('arguments[0].scrollIntoView({ block: "center" }); return true;', { 'element-6066-11e4-a52e-4f735466cecf': id });
-  await wd('POST', `/element/${id}/click`, {});
+  for (let again = 0; ; again++) {
+    try {
+      const id = await element(selector);
+      await run('arguments[0].scrollIntoView({ block: "center" }); return true;', { 'element-6066-11e4-a52e-4f735466cecf': id });
+      return await wd('POST', `/element/${id}/click`, {});
+    } catch (e) {
+      // A page draws its list again when the address changes, so what was found may be gone. Found again.
+      if (again >= 5 || !/stale element/i.test(e.message)) throw e;
+      await sleep(100);
+    }
+  }
 }
 const type = async (selector, words) => wd('POST', `/element/${await element(selector)}/value`, { text: words });
 const button = (words) => `//button[normalize-space()='${words}']`;
@@ -158,7 +168,7 @@ async function serve() {
   server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
     if (url.startsWith('/probe')) { probes.push(url); res.writeHead(204); return res.end(); }
-    const file = path.join(scratch, 'open', path.basename(url));
+    const file = path.join(opening, path.basename(url));
     if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(fs.readFileSync(file));
@@ -223,9 +233,9 @@ async function reader(file) {
       // Safari's driver may refuse files. The rest is then tried from this machine's own web server, and marked.
       overHttp = true;
       await open(file, '#words');
-      const stayed = await run('return location.href;');
+      const got = await run('return [location.protocol, document.readyState, document.title, document.body ? document.body.innerText.slice(0, 120) : "no body", document.documentElement.outerHTML.length + " letters of page"].join(" / ");');
       overHttp = false;
-      throw new NotTried(`the driver would not open a file from the disk, the window stayed at ${stayed.split('/').pop() || stayed}`);
+      throw new NotTried('the driver would not show a file from the disk. The window held: ' + got);
     }
   }, false);
   if (rows.at(-1).result === 'not tried') { overHttp = true; note = ' (served by 127.0.0.1, not from disk)'; }
@@ -368,7 +378,7 @@ async function maker(file) {
   await step('Kit maker: nothing asked from the network, after making the file', () => network('kit maker end'), false);
   await step('Saved locked file: opens with its six words and holds the answers', async () => {
     if (!locked) throw new NotTried('there is no file');
-    const here = path.join(scratch, 'open', path.basename(locked));
+    const here = path.join(opening, path.basename(locked));
     fs.copyFileSync(locked, here);
     await open(overHttp ? here : locked, '#words');
     await words(six);
@@ -383,7 +393,7 @@ async function maker(file) {
   await step('Saved answers: Open saved answers brings them back', async () => {
     if (!answers) throw new NotTried('there is no saved file');
     await open(file, '#to-fill');
-    const copy = path.join(scratch, 'open', path.basename(answers));
+    const copy = path.join(opening, path.basename(answers));
     fs.copyFileSync(answers, copy);
     // What the driver handed to the page is noted, so a driver's fault is told from the kit's.
     await run(`window.__got = 'nothing was chosen';
@@ -500,7 +510,7 @@ async function leftOut(file, who, bringBack) {
     if (WHICH === 'safari') throw new NotTried('no file reached Downloads under the driver: ' + e.message);
     throw e;
   }
-  const here = path.join(scratch, 'open', path.basename(locked));
+  const here = path.join(opening, path.basename(locked));
   fs.copyFileSync(locked, here);
   await open(overHttp ? here : locked, '#words');
   await words(six);
@@ -559,10 +569,10 @@ setTimeout(() => { record('The run finished in time', 'failed', 'stopped after 2
 
 const failed = () => rows.some((r) => r.result === 'failed');
 try {
-  fs.mkdirSync(path.join(scratch, 'open'));
+  fs.mkdirSync(opening, { recursive: true });
   // Copies, as if both files had just been downloaded.
-  const locked = path.join(scratch, 'open', 'For Robin.html');
-  const kitMaker = path.join(scratch, 'open', 'kit-maker.html');
+  const locked = path.join(opening, 'For Robin.html');
+  const kitMaker = path.join(opening, 'kit-maker.html');
   fs.copyFileSync(path.join(ROOT, 'example', 'For Robin.html'), locked);
   fs.copyFileSync(path.join(ROOT, 'kit-maker.html'), kitMaker);
   await serve();
